@@ -1,0 +1,8 @@
+target/
+out/
+.idea/
+*.iml
+.vscode/
+
+# Personal interview notes - not part of the submission
+DEFENSE.md

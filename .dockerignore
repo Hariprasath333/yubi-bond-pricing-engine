@@ -1,0 +1,8 @@
+target/
+out/
+.git/
+.idea/
+*.iml
+*.md
+Makefile
+run.ps1

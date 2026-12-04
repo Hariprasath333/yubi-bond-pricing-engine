@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bond Pricing Engine</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #14171f; --muted: #5d6577; --line: #e3e6ec;
+    --accent: #2f5bea; --accent-ink: #ffffff; --bad: #c8322f; --good: #13795b;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1116; --panel: #171a21; --ink: #e8eaf0; --muted: #9aa3b5; --line: #2a2f3a;
+            --accent: #6f8fff; --accent-ink: #0f1116; --bad: #ff6b66; --good: #4cc99c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 20px 24px; border-bottom: 1px solid var(--line); background: var(--panel);
+           display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; }
+  header a { color: var(--accent); font-size: 14px; }
+  main { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 20px; padding: 20px 24px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 16px; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+                  background: var(--bg); color: var(--ink); font: inherit; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .check { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 13px; }
+  .check input { width: auto; }
+  button { margin-top: 16px; width: 100%; padding: 10px; border: 0; border-radius: 6px; cursor: pointer;
+           background: var(--accent); color: var(--accent-ink); font: 600 15px system-ui, sans-serif; }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .metric { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .metric .k { font-size: 12px; color: var(--muted); }
+  .metric .v { font: 600 18px var(--mono); margin-top: 2px; word-break: break-all; }
+  .error { color: var(--bad); white-space: pre-wrap; font-family: var(--mono); font-size: 13px; }
+  .note { color: var(--muted); font-size: 13px; }
+  .table-wrap { overflow-x: auto; margin-top: 16px; }
+  table { border-collapse: collapse; width: 100%; font: 13px var(--mono); }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>High-Precision Bond Pricing Engine</h1>
+  <a href="/swagger-ui.html">API docs (Swagger)</a>
+  <a href="/actuator/health">Health</a>
+</header>
+<main>
+  <section>
+    <h2>Term sheet &amp; quote</h2>
+    <label for="preset">Example</label>
+    <select id="preset">
+      <option value="excel">Excel PRICE parity example (5.75%, 30/360)</option>
+      <option value="gsec">Sample 10Y sovereign (7.10%, semi, 30/360)</option>
+      <option value="corp">Sample AAA corporate (7.85%, annual, ACT/365F, z-spread)</option>
+      <option value="zero">Sample zero coupon (negative yield)</option>
+    </select>
+    <label for="id">Bond id</label><input id="id">
+    <div class="row">
+      <div><label for="issue">Issue date</label><input id="issue" type="date"></div>
+      <div><label for="maturity">Maturity date</label><input id="maturity" type="date"></div>
+    </div>
+    <div class="row">
+      <div><label for="coupon">Coupon (%)</label><input id="coupon" type="number" step="0.0001"></div>
+      <div><label for="freq">Frequency</label>
+        <select id="freq"><option value="1">Annual</option><option value="2">Semi-annual</option>
+          <option value="4">Quarterly</option><option value="12">Monthly</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="dc">Day count</label>
+        <select id="dc"><option>THIRTY_360_US</option><option>THIRTY_E_360</option><option>ACT_360</option>
+          <option>ACT_365F</option><option>ACT_ACT_ISDA</option><option>ACT_ACT_ICMA</option></select></div>
+      <div><label for="bdc">Payment roll</label>
+        <select id="bdc"><option>UNADJUSTED</option><option>FOLLOWING</option><option>MODIFIED_FOLLOWING</option>
+          <option>PRECEDING</option><option>MODIFIED_PRECEDING</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="yc">Yield convention</label>
+        <select id="yc"><option>COMPOUNDED</option><option>SIMPLE_IN_FINAL_PERIOD</option></select></div>
+      <div><label for="settle">Settlement date</label><input id="settle" type="date"></div>
+    </div>
+    <div class="row">
+      <div><label for="qt">Quote type</label>
+        <select id="qt"><option>YIELD</option><option>CLEAN_PRICE</option><option>DIRTY_PRICE</option>
+          <option>Z_SPREAD</option></select></div>
+      <div><label for="qv">Quote value</label><input id="qv" type="number" step="any"></div>
+    </div>
+    <p class="note">Yield as % (6.5), prices per 100, z-spread in bp.</p>
+    <label class="check"><input id="useCurve" type="checkbox"> Use sample zero curve (z-spread &amp; curve duration)</label>
+    <button id="go">Price bond</button>
+  </section>
+  <section>
+    <h2>Result</h2>
+    <div id="out" class="note">Pick an example and press “Price bond”.</div>
+  </section>
+</main>
+<script>
+const SAMPLE_CURVE = { pillars: [[0.25,0.056],[0.5,0.0575],[1,0.059],[2,0.061],[3,0.0625],[5,0.0645],
+  [7,0.066],[10,0.0672],[15,0.069],[20,0.0702],[30,0.0715]].map(([t,r]) => ({tenorYears:t, zeroRate:r})) };
+const PRESETS = {
+  excel: {id:'EXCEL-PRICE', issue:'2007-11-15', maturity:'2017-11-15', coupon:5.75, freq:2, dc:'THIRTY_360_US',
+          bdc:'UNADJUSTED', yc:'SIMPLE_IN_FINAL_PERIOD', settle:'2008-02-15', qt:'YIELD', qv:6.5, curve:false},
+  gsec:  {id:'SAMPLE-GSEC-10Y', issue:'2024-08-14', maturity:'2034-08-14', coupon:7.10, freq:2, dc:'THIRTY_360_US',
+          bdc:'FOLLOWING', yc:'COMPOUNDED', settle:'2026-12-07', qt:'YIELD', qv:6.6, curve:true},
+  corp:  {id:'SAMPLE-CORP-AAA', issue:'2025-03-20', maturity:'2030-03-20', coupon:7.85, freq:1, dc:'ACT_365F',
+          bdc:'MODIFIED_FOLLOWING', yc:'COMPOUNDED', settle:'2026-12-07', qt:'Z_SPREAD', qv:85, curve:true},
+  zero:  {id:'SAMPLE-ZERO', issue:'2020-08-15', maturity:'2030-08-15', coupon:0, freq:1, dc:'ACT_ACT_ICMA',
+          bdc:'FOLLOWING', yc:'COMPOUNDED', settle:'2026-12-07', qt:'YIELD', qv:-0.2, curve:false},
+};
+const $ = id => document.getElementById(id);
+function load(name) {
+  const p = PRESETS[name];
+  for (const k of ['id','issue','maturity','coupon','freq','dc','bdc','yc','settle','qt','qv']) $(k).value = p[k];
+  $('useCurve').checked = p.curve;
+}
+const fmt = (x, d) => x === null || x === undefined ? '–' : Number(x).toFixed(d);
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function price() {
+  const qt = $('qt').value;
+  let qv = parseFloat($('qv').value);
+  if (qt === 'YIELD') qv = qv / 100;
+  const body = {
+    bond: { id: $('id').value, issueDate: $('issue').value, maturityDate: $('maturity').value,
+            couponRate: parseFloat($('coupon').value) / 100, frequency: parseInt($('freq').value, 10),
+            dayCount: $('dc').value, paymentConvention: $('bdc').value, endOfMonth: false,
+            yieldConvention: $('yc').value },
+    settlementDate: $('settle').value, quote: { type: qt, value: qv },
+    curve: $('useCurve').checked ? SAMPLE_CURVE : null, includeCashFlows: true };
+  $('out').innerHTML = '<span class="note">Pricing…</span>';
+  try {
+    const res = await fetch('/api/v1/price', { method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) { $('out').innerHTML = '<div class="error">' + esc(data.detail || data.title || JSON.stringify(data)) + '</div>'; return; }
+    render(data);
+  } catch (e) { $('out').innerHTML = '<div class="error">' + esc(e.message) + '</div>'; }
+}
+function render(r) {
+  const m = [['Clean price', fmt(r.cleanPrice, 6)], ['Dirty price', fmt(r.dirtyPrice, 6)],
+    ['Accrued', fmt(r.accruedInterest, 6)], ['Yield (YTM %)', fmt(r.yieldToMaturity * 100, 6)],
+    ['Macaulay dur. (y)', fmt(r.macaulayDuration, 4)], ['Modified dur.', fmt(r.modifiedDuration, 4)],
+    ['Convexity', fmt(r.convexity, 3)], ['DV01 / 100', fmt(r.dv01, 6)],
+    ['Elasticity', fmt(r.priceYieldElasticity, 4)], ['Z-spread (bp)', fmt(r.zSpreadBp, 2)],
+    ['Curve duration', fmt(r.effectiveDuration, 4)], ['Next coupon', r.nextCouponDate + (r.exCoupon ? ' (ex)' : '')]];
+  let html = '<div class="metrics">' + m.map(([k, v]) =>
+    '<div class="metric"><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>').join('') + '</div>';
+  html += '<div class="table-wrap"><table><thead><tr><th>Coupon date</th><th>Pay date</th><th>Coupon</th>' +
+          '<th>Principal</th><th>Periods</th><th>PV</th></tr></thead><tbody>' +
+          r.cashFlows.map(c => '<tr><td>' + c.couponDate + '</td><td>' + c.paymentDate + '</td><td>' + fmt(c.coupon, 6) +
+            '</td><td>' + fmt(c.principal, 2) + '</td><td>' + fmt(c.periods, 6) + '</td><td>' + fmt(c.presentValue, 6) +
+            '</td></tr>').join('') + '</tbody></table></div>';
+  $('out').innerHTML = html;
+}
+$('preset').addEventListener('change', e => load(e.target.value));
+$('go').addEventListener('click', price);
+load('excel');
+</script>
+</body>
+</html>

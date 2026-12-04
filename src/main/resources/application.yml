@@ -1,0 +1,36 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: yubi-bond-engine
+  datasource:
+    url: jdbc:h2:mem:bonds;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  threads:
+    virtual:
+      enabled: true   # request handling on virtual threads; CPU-bound batch work uses a sized platform pool
+
+engine:
+  schedule-cache-limit: 200000
+  batch-threads: 0    # 0 = number of available processors
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
