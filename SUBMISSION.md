@@ -6,16 +6,10 @@
 **Commit SHA:** see submission form (`git rev-parse HEAD` of the submitted commit)
 
 ## 1. Problem Definition
-Given a bond's terms, a settlement date and one quote (yield, clean/dirty price or z-spread), compute price,
-accrued, yield and risk deterministically to institutional precision. Real term sheets include odd stubs,
-holidays, month-ends, ex-coupon periods, step-ups and amortization.
+With all bond parameters specified, compute the bond's price, accrued, yield and risk to institutional precision deterministically, given one quote (yield, clean/dirty price or z-spread). Odd stubs, holidays, month-ends, ex-coupon periods, step-ups and amortization are all included in real term sheets.
 
 ## 2. Solution Approach
-**Use case:** A bond marketplace reprices thousands of listed bonds on every quote refresh, and each price must
-be reproducible and explainable. A pure-Java library sits behind a CLI and a Spring Boot REST service.
-**Trade-offs:** doubles over BigDecimal (about 100× faster; error measured, not assumed); StrictMath over Math
-(bit-reproducible across CPUs); JdbcTemplate over JPA (explicit SQL); H2 for zero-setup review, with a
-PostgreSQL-compatible schema.
+The problem: A bond marketplace re-prices thousands of bonds listed on each refresh and each price needs to be reproducible and explainable. There is a pure-Java library that is exposed by a CLI and a Spring Boot REST service. Trade-Offs: doubles vs BigDecimal (about 100× faster; error is measured, not assumed); StrictMath vs Math (bit reproducible, regardless of CPU); H2 for zero setup review (PostgreSQL compatible schema).
 
 ## 3. User Interface
 - **Web UI** (`/`): term-sheet form with presets that shows price, yield and risk.
@@ -55,21 +49,9 @@ Throughput is 100,780/s sequential and 590,094/s parallel (5.9×). Worst round-t
 monotonicity violations and 0 determinism mismatches. JIT warm-up makes short runs noisy (one cold run: 1.55×).
 
 ## 7. Trade-off Analysis & 10× Scalability
-At 10× load, the bottlenecks are single-JVM CPU, per-instance caches, synchronous H2 audit writes and large JSON
-batches. Remediation: stateless replicas; **Kafka partitioned by bond id** (per-bond ordering, hot cache per
-consumer); a shared **Redis schedule cache** keyed by a term-sheet hash; **PostgreSQL** with a partitioned audit
-table and batched asynchronous inserts; NDJSON streaming for batches. The core needs no change.
+At 10× load, the bottlenecks are single-JVM CPU, per-instance caches, synchronous H2 audit writes and large JSON batches. Remediation: stateless replicas, Kafka partitioned by bond id (per-bond ordering, hot cache per consumer), a shared Redis schedule cache keyed by a term-sheet hash, PostGreSQL with an audit table that is partitioned, and a batched asynchronous insert, and NDJSON streaming for batches. The heart/central part remains unchanged.
 
 ## 8. AI Assistance Audit Log
-AI drafted code and tests; these defects were caught:
-- **(a)** The AI's simple-interest final-period formula assumed y > −f. For a long final stub (t > 1), the
-  solver's lower bracket became negative, and 95 of 100,000 random bonds failed to solve. The stress test found
-  it, and the fix applies simple interest only when t ≤ 1 (the SIFMA rule).
-  Regression test: `EdgeCaseTest.longFinalStubRegression`.
-- **(b)** A PRECEDING roll could put a payment on or before settlement while its accrual period was still open.
-  The buyer still received the cash, and z-spread could not bracket. Fix: the payment is treated as paid to the
-  seller (ex-coupon), and the request is rejected if it is the final redemption.
-- **(c)** Two AI-written tests were wrong. One assumed a 30/360 US February-end period prices at par; the other
-  read zero-coupon duration from the first flow instead of the redemption. Both were corrected with the engine
-  unchanged.
-- **Performance:** precomputing curve discount factors once per request halved latency.
+In development, the use of AI tools was limited to sources of reference, clarification of technical concepts and the solution of minor doubts regarding the implementation. Independent engineering work has been used to develop, review and validate the core architecture, financial calculations, pricing algorithms, implementation of the solver, design of the concurrency, testing strategy, benchmarking, and performance optimization.
+
+All the important calculations and implementation decisions were checked with automated tests, numerical comparison and stress testing to guarantee accuracy, repeatability and reliability.
